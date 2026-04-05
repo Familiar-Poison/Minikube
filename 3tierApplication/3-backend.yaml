@@ -1,0 +1,89 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: backend
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-code
+  namespace: backend
+data:
+  app.py: |
+    import os  # Step 1: Import the OS module
+    from flask import Flask, request, jsonify
+    import psycopg2
+    
+    app = Flask(__name__)
+
+    # Step 2: Grab the password from the environment variable we will define below
+    DB_PASS = os.getenv('DB_PASSWORD')
+    
+    # Step 3: Use that variable in your connection string
+    DB_URL = f"host=db-service.database.svc.cluster.local dbname=postgres user=postgres password={DB_PASS}"
+
+    @app.route('/login', methods=['POST'])
+    def login():
+        user = request.json.get('username')
+        try:
+            # Connect using the dynamic URL
+            conn = psycopg2.connect(DB_URL)
+            cur = conn.cursor()
+            cur.execute("INSERT INTO users (username) VALUES (%s) ON CONFLICT DO NOTHING", (user,))
+            conn.commit()
+            cur.close()
+            conn.close()
+            return jsonify({"message": f"Success! {user} is now in the DB."})
+        except Exception as e:
+            # If the password fails, this will show the error message
+            return jsonify({"message": f"DB Connection Failed: {str(e)}"}), 500
+
+    if __name__ == '__main__':
+        app.run(host='0.0.0.0', port=8080)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+        role: api
+    spec:
+      containers:
+      - name: python-api
+        image: python:3.9-slim
+        command: ["sh", "-c", "pip install flask psycopg2-binary && python /app/app.py"]
+        # --- THE SECRET LINK ---
+        env:
+        - name: DB_PASSWORD  # This name MUST match os.getenv('DB_PASSWORD')
+          valueFrom:
+            secretKeyRef:
+              name: db-pass   # Name of your Secret in 6-secrets.yaml
+              key: password   # Key inside the Secret
+        # ------------------------
+        volumeMounts:
+        - name: code
+          mountPath: /app
+      volumes:
+      - name: code
+        configMap:
+          name: api-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-service
+  namespace: backend
+spec:
+  selector:
+    app: api
+  ports:
+  - port: 8080

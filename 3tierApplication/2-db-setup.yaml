@@ -1,0 +1,22 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-setup
+  namespace: database
+spec:
+  template:
+    metadata:
+      labels:
+        role: db-admin # <--- This is the "Key" to the door
+    spec:
+      containers:
+      - name: db-setup
+        image: postgres:15
+        command: ["psql", "-h", "db-service", "-U", "postgres", "-c", "CREATE TABLE IF NOT EXISTS users (id serial PRIMARY KEY, username VARCHAR(50) UNIQUE NOT NULL);"]
+        env:
+        - name: PGPASSWORD # Postgres CLI tools look for this variable automatically
+          valueFrom:
+            secretKeyRef:
+              name: db-pass
+              key: password
+      restartPolicy: Never

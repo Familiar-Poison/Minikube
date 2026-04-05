@@ -1,0 +1,28 @@
+
+
+minikube start --driver=docker --memory=3096 --cpus=2 --cni=calico
+
+kubectl apply -f 1-database.yaml
+kubectl apply -f 3-backend.yaml
+kubectl apply -f 4-frontend.yaml
+kubectl apply -f 5-network-policy.yaml
+kubectl apply -f 6-secrets.yaml
+
+kubectl apply -f 2-db-setup.yaml
+
+Start the local website:
+    minikube service web-service -n frontend
+
+Restart something:
+    kubectl rollout restart deployment web-deployment -n frontend
+    kubectl rollout restart deployment api -n backend
+
+Reference:
+    nc -zv db-service.database.svc.cluster.local 5432
+        <service-name>.<namespace>.svc.cluster.local
+
+Check database contents:
+    kubectl exec -it db-0 -n database -- psql -U postgres -c "SELECT * FROM users;"
+
+Database connection check:
+    kubectl exec -it api-646cbcbd97-xwjj4 -n backend -- python3 -c "import psycopg2; psycopg2.connect('host=db-service.database.svc.cluster.local dbname=postgres user=postgres password=password123', connect_timeout=2); print('SUCCESS')"

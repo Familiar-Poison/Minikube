@@ -1,0 +1,48 @@
+# 1. THE DATABASE GUARD (In the 'database' namespace)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-allow-rule
+  namespace: database
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: backend # The "Border Control" check
+      podSelector:
+        matchLabels:
+          role: api # The "ID Badge" check
+    - podSelector:
+        matchLabels:
+          role: db-admin # This is still for the Setup Job (if it's in the 'database' namespace)
+    ports:
+    - protocol: TCP
+      port: 5432
+
+---
+# 2. THE API GUARD (In the 'backend' namespace)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-allow-frontend
+  namespace: backend
+spec:
+  podSelector:
+    matchLabels:
+      app: api
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: frontend # Allow any pod from Frontend namespace
+    ports:
+    - protocol: TCP
+      port: 8080
