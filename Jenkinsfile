@@ -27,22 +27,20 @@ spec:
 """
         }
     }
-    stages {
-        stage('Build & Push Backend') {
-            steps {
-                container('kaniko') {
-                    // This builds the backend folder and pushes it
-                    sh "/kaniko/executor --context dir://backend --dockerfile backend/Dockerfile --destination your-username/backend:latest"
-                }
+    stage('Build & Push Backend') {
+        steps {
+            container('kaniko') {
+                // We add ${WORKSPACE}/ before every path
+                sh "/kaniko/executor --context ${WORKSPACE}/backend --dockerfile ${WORKSPACE}/backend/Dockerfile --destination your-username/backend:latest"
             }
         }
-        stage('Build & Push Frontend') {
-            steps {
-                container('kaniko') {
-                    // This builds the frontend folder and pushes it
-                    sh "/kaniko/executor --context dir://frontend --dockerfile frontend/Dockerfile --destination your-username/frontend:latest"
-                }
+    }
+    stage('Build & Push Frontend') {
+        steps {
+            container('kaniko') {
+                sh "/kaniko/executor --context ${WORKSPACE}/frontend --dockerfile ${WORKSPACE}/frontend/Dockerfile --destination your-username/frontend:latest"
             }
         }
     }
 }
+
