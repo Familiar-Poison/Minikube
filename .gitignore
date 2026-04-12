@@ -1,0 +1,10 @@
+# Ignore Terraform secrets and state in the subfolder
+k8s-management/terraform.tfvars
+k8s-management/*.tfstate
+k8s-management/*.tfstate.backup
+k8s-management/.terraform/
+
+# General ignores
+.DS_Store
+
+3tierApplication/ignore/

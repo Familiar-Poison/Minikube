@@ -4,7 +4,6 @@ terraform {
       source  = "hashicorp/helm"
       version = "~> 3.0"
     }
-    # Added the Kubernetes provider to handle RBAC
     kubernetes = {
       source  = "hashicorp/kubernetes"
       version = "~> 2.0"
@@ -12,19 +11,40 @@ terraform {
   }
 }
 
-# The Helm provider handles the Jenkins installation
 provider "helm" {
   kubernetes = {
     config_path = "~/.kube/config"
   }
 }
 
-# The Kubernetes provider handles the permissions/RBAC
 provider "kubernetes" {
   config_path = "~/.kube/config"
 }
 
-# 1. Deploy Jenkins
+# 1. Automatically create the Docker Hub credentials secret
+resource "kubernetes_secret" "docker_hub_creds" {
+  metadata {
+    name      = "docker-hub-creds"
+    namespace = var.namespace
+  }
+
+  type = "kubernetes.io/dockerconfigjson"
+
+  # Add this block:
+  depends_on = [helm_release.jenkins]
+
+  data = {
+    ".dockerconfigjson" = jsonencode({
+      auths = {
+        "https://index.docker.io/v1/" = {
+          auth = base64encode("${var.docker_username}:${var.docker_password}")
+        }
+      }
+    })
+  }
+}
+
+# 2. Deploy Jenkins using your values.yaml
 resource "helm_release" "jenkins" {
   name       = "jenkins"
   repository = "https://charts.jenkins.io"
@@ -39,8 +59,7 @@ resource "helm_release" "jenkins" {
   ]
 }
 
-# 2. Grant Jenkins Agent "God Mode" Permissions
-# This replaces the manual 'kubectl create clusterrolebinding' command
+# 3. Grant Permissions
 resource "kubernetes_cluster_role_binding" "jenkins_admin" {
   metadata {
     name = "jenkins-admin-binding"
@@ -54,10 +73,9 @@ resource "kubernetes_cluster_role_binding" "jenkins_admin" {
 
   subject {
     kind      = "ServiceAccount"
-    name      = "default"        # The default account used by the Agent pods
-    namespace = var.namespace    # This pulls from your variables.tf
+    name      = "default"
+    namespace = var.namespace
   }
 
-  # Ensure the namespace exists before trying to bind to a service account inside it
   depends_on = [helm_release.jenkins]
 }

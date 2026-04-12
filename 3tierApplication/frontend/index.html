@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3-Tier Showcase</title>
+</head>
+<body style="text-align:center; font-family:sans-serif; padding-top:50px; background-color: #f4f4f9;">
+    
+    <h1>3-Tier Architecture Demo</h1>
+    <p>Enter a username to save it to the PostgreSQL Database:</p>
+
+    <div style="margin-top: 20px;">
+        <input type="text" id="usernameInput" placeholder="Enter Username" style="padding: 10px; width: 200px;">
+        <button onclick="sendData()" style="padding: 10px 20px; cursor: pointer; background-color: #007bff; color: white; border: none; border-radius: 4px;">
+            Login / Save
+        </button>
+    </div>
+
+    <p id="messageDisplay" style="margin-top: 20px; font-weight: bold; color: #333;"></p>
+
+    <script>
+        async function sendData() {
+            const username = document.getElementById('usernameInput').value;
+            const messageElement = document.getElementById('messageDisplay');
+
+            if (!username) {
+                messageElement.innerText = "Please enter a name!";
+                return;
+            }
+
+            messageElement.innerText = "Processing...";
+
+            try {
+                // IMPORTANT: We use '/api/login' because Nginx will proxy this 
+                // to http://api-service.backend.svc.cluster.local:8080/login
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ username: username })
+                });
+
+                const data = await response.json();
+                messageElement.innerText = data.message;
+            } catch (error) {
+                console.error('Error:', error);
+                messageElement.innerText = "Error: Could not reach the backend.";
+            }
+        }
+    </script>
+</body>
+</html>
